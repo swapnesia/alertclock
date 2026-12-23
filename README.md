@@ -1,2 +1,55 @@
-# alertclock
-Offline preview of Alertmanager receivers at an exact timestamp, with label and time-window diagnostics.
+# AlertClock
+
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/media/alert-clock-still.png"><img src="docs/media/alert-clock-motion.svg" width="580" alt="AlertClock: the cursor crosses 17:00 in Berlin, switching which receiver is eligible."></picture>
+
+[Read this example step by step](docs/walkthrough.md) · [Animated GIF](docs/media/alert-clock.gif) · [Still image](docs/media/alert-clock-still.png)
+
+**Which Alertmanager receiver is eligible at this instant, and why?** Check the weekend handoff or the Monday after a daylight-saving change without changing a system clock, contacting a cluster, or paging anyone.
+
+**[Walk through two cases: Who gets the Berlin handoff?](docs/walkthrough.md)** Predict each result, then reveal the real CLI output. For the offline browser version, open `docs/index.html` from the downloaded project.
+
+```text
+labels + timestamp
+      |
+      v
+ routing tree --> Berlin, Mon-Fri 09:00-17:00
+      |                   |
+      +--> weekday-desk   + inside  : eligible
+      |                   + outside : inactive
+      +--> on-call        + inside  : muted
+                          + outside : eligible
+```
+
+## Try it
+
+From the repository root, in Python 3.10+:
+
+```sh
+python -m venv .venv
+. .venv/bin/activate       # PowerShell: .venv\Scripts\Activate.ps1
+python -m pip install .
+alertclock examples/team.yml --label team=payments --at 2026-03-30T08:00:00Z
+```
+
+Both sibling routes match the label. At 10:00 in Berlin on that Monday, **weekday-desk is eligible; on-call is muted**. At 17:00 sharp, this reverses. Check both sides of that boundary in CI:
+
+```sh
+alertclock examples/team.yml --label team=payments --at 2026-03-30T14:59:59Z --expect-eligible weekday-desk
+alertclock examples/team.yml --label team=payments --at 2026-03-30T15:00:00Z --expect-eligible on-call
+```
+
+With PyYAML 6 and IANA time zone data already installed, substitute `python -m alertclock` for `alertclock` directly from checkout. Use `--format json` for the visited route paths, timestamp in every evaluated window, active/mute decisions, and per-route status. Add `--expect-none` to assert zero eligible routes; repeat `--expect-eligible` to check the exact set of eligible receiver names. Exit codes: **0** explained/passed, **1** expectation mismatch, **2** unsupported/invalid input or usage.
+
+## What it explains (and what it doesn't)
+
+The [upstream time-travel request](https://github.com/prometheus/alertmanager/issues/3889) inspired this independent tool. The reference baseline is a **documented subset of v0.28.1**, not a claim of full compatibility with all versions. No Prometheus affiliation. The [compatibility contract](docs/compatibility.md) spells out exactly what we evaluate, deliberately ignore, or refuse. Run your matching version of `amtool check-config` separately to validate the complete config.
+
+Eligibility is **not delivery**. A muted first matching sibling still stops later siblings unless that sibling uses `continue: true`. Dynamic silences, inhibition, notification grouping/delays, retrying and HA deduplication are outside the model. The script never sends a notification, reads endpoint credentials from other files, or makes a network request.
+
+## Development
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+The included config is synthetic. Do not paste production configs, tokens, or sensitive labels into issues. See [release notes](docs/release-v0.1.0.md).

@@ -1,0 +1,21 @@
+# Synthetic: no delivery targets, secrets, or network endpoints.
+route:
+  receiver: default-queue
+  routes:
+    - receiver: weekday-desk
+      matchers: ['team="payments"']
+      active_time_intervals: [office-berlin]
+      continue: true
+    - receiver: on-call
+      matchers: ['team="payments"']
+      mute_time_intervals: [office-berlin]
+receivers:
+  - name: default-queue
+  - name: weekday-desk
+  - name: on-call
+time_intervals:
+  - name: office-berlin
+    time_intervals:
+      - weekdays: [monday:friday]
+        times: [{start_time: '09:00', end_time: '17:00'}]
+        location: Europe/Berlin

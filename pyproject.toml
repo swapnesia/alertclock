@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "alertclock"
+version = "0.1.0"
+license = {file = "LICENSE"}
+description = "Explain Alertmanager routing and time windows at a specified instant, offline"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["PyYAML>=6.0.1,<7", "tzdata>=2024.1; platform_system == 'Windows'"]
+keywords = ["alertmanager", "prometheus", "on-call", "time-intervals", "routing"]
+
+[project.scripts]
+alertclock = "alertclock.cli:main"
+
+[tool.setuptools]
+packages = ["alertclock"]

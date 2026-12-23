@@ -1,0 +1,29 @@
+name: First-run friction
+description: Report a confusing step or unexpected outcome in the synthetic walkthrough.
+title: "[First run] "
+body:
+  - type: markdown
+    attributes:
+      value: Use the shipped example or invented values only. Do not paste production data, credentials, or private reports.
+  - type: dropdown
+    id: step
+    attributes:
+      label: Where did you get stuck?
+      options:
+        - Run the timestamp example
+        - Interpret active versus muted
+        - Try a different routing rule
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect, and what happened instead?
+      description: Mention the example name and the first point that was unclear. A short, redacted line is better than a full log.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Version or release, OS, and Python version (if applicable)

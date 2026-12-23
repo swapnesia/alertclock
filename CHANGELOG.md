@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0
+
+- Explain a matched child route's short-circuit: the JSON trace adds the number of later siblings not visited. Human output names the reason. Selection is unchanged.
+- Report the line of an invalid explicitly typed YAML scalar, even inside an ignored receiver integration. Configuration values are withheld; bad input exits 2.
+
+- Added offline per-instant route traces for a v0.28.1-compatible subset of Alertmanager configuration.
+- Added active and mute window diagnostics with local IANA timestamp, hour and weekday checks.
+- Added exact eligible-receiver assertions for CI and versioned JSON output.
+- Added synthetic handoff fixture and tests for DST gaps/folds, minute boundaries, route ordering, inheritance, unsupported input and misuse of the CLI.
+- Preserves the Alertmanager distinction between an omitted filter (unrestricted) and an empty `times` or `weekdays` list (never matches).
