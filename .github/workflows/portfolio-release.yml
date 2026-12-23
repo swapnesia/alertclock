@@ -1,0 +1,210 @@
+name: Portfolio release
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/release-request.json
+      - .github/portfolio_release.py
+      - .github/workflows/portfolio-release.yml
+
+permissions: {}
+
+concurrency:
+  group: portfolio-release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.repository == 'swapnesia/alertclock' ||
+      github.repository == 'swapnesia/reviewreceipt' ||
+      github.repository == 'swapnesia/vex-import-receipt'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.12'
+      - id: plan
+        run: python .github/portfolio_release.py plan "$RUNNER_TEMP/release-plan.json"
+      - name: Install build and runtime dependencies
+        run: |
+          python -m pip install --disable-pip-version-check 'setuptools>=68,<85' 'wheel<1'
+          if [ "$GITHUB_REPOSITORY" = swapnesia/alertclock ]; then
+            python -m pip install --disable-pip-version-check 'PyYAML==6.0.3'
+          fi
+      - name: Build, test and smoke test the wheel
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          CLI: ${{ steps.plan.outputs.cli }}
+        run: |
+          mkdir "$RUNNER_TEMP/offline" "$RUNNER_TEMP/release"
+          cat > "$RUNNER_TEMP/offline/sitecustomize.py" <<'PY'
+          import sys
+          def offline(event, args):
+              if event in {"socket.connect", "socket.getaddrinfo", "socket.gethostbyname",
+                           "socket.sendto", "socket.sendmsg"}:
+                  raise RuntimeError("network disabled during offline validation")
+          sys.addaudithook(offline)
+          PY
+          export PYTHONPATH="$RUNNER_TEMP/offline"
+          export PYTHONDONTWRITEBYTECODE=1 PIP_NO_INDEX=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+          python -m unittest discover -s tests -v
+          python tools/build_walkthrough.py --check
+          python -m pip wheel --no-deps --no-build-isolation --wheel-dir "$RUNNER_TEMP/release" .
+          python -m pip install --no-index --no-deps "$RUNNER_TEMP/release/"*.whl
+          cd "$RUNNER_TEMP"
+          output="$("$CLI" --version)"
+          printf '%s\n' "$output"
+          case "$output" in
+            "$VERSION"|"$CLI $VERSION") ;;
+            *) printf '%s\n' "CLI version does not match pyproject" >&2; exit 1 ;;
+          esac
+          case "$GITHUB_REPOSITORY" in
+            swapnesia/alertclock)
+              alertclock "$GITHUB_WORKSPACE/examples/team.yml" --label team=payments \
+                --at 2026-03-30T15:00:00Z --expect-eligible on-call
+              ;;
+            swapnesia/reviewreceipt)
+              reviewreceipt check "$GITHUB_WORKSPACE/examples/demo"
+              ;;
+            swapnesia/vex-import-receipt)
+              vex-receipt compare "$GITHUB_WORKSPACE/examples/before.json" "$GITHUB_WORKSPACE/examples/after.json"
+              ;;
+            *) exit 1 ;;
+          esac
+      - name: Package requested release
+        if: steps.plan.outputs.release == 'true'
+        run: python .github/portfolio_release.py build "$RUNNER_TEMP/release-plan.json" "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: steps.plan.outputs.release == 'true'
+        with:
+          name: portfolio-release
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: needs.build.outputs.release == 'true'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: portfolio-release
+          path: ${{ runner.temp }}/release
+      - name: Verify and publish the release
+        env:
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          GH_HOST: github.com
+          GH_PROMPT_DISABLED: '1'
+        run: |
+          # No checkout or execution of project code in the privileged job.
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import subprocess
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          sha = os.environ["GITHUB_SHA"]
+          version = os.environ["RELEASE_VERSION"]
+          version_re = r"(?:0|[1-9][0-9]{0,3})\.(?:0|[1-9][0-9]{0,3})\.(?:0|[1-9][0-9]{0,3})"
+          if (
+              os.environ["GITHUB_EVENT_NAME"] != "push"
+              or os.environ["GITHUB_REF"] != "refs/heads/main"
+              or repo not in {"swapnesia/alertclock", "swapnesia/reviewreceipt", "swapnesia/vex-import-receipt"}
+              or not re.fullmatch(r"[0-9a-f]{40}", sha)
+              or not re.fullmatch(version_re, version)
+          ):
+              raise SystemExit("invalid publication context")
+          project = repo.split("/")[1]
+          tag = f"v{version}"
+          base = f"repos/{repo}"
+          directory = Path(os.environ["RUNNER_TEMP"]) / "release"
+          source = f"{project}-{version}-source.zip"
+          wheel = f"{project.replace('-', '_')}-{version}-py3-none-any.whl"
+          sums, note = "SHA256SUMS.txt", "release-notes.txt"
+          files = {source, wheel, sums}
+          limit = 8 * 1024 * 1024
+          if {file.name for file in directory.iterdir()} != files | {note}:
+              raise SystemExit("unexpected release artifact entries")
+          for file in directory.iterdir():
+              if file.is_symlink() or not file.is_file() or not 0 < file.stat().st_size <= limit:
+                  raise SystemExit("invalid release asset")
+          body = (directory / note).read_text().strip()
+          if not 20 <= len(body) <= 2000 or any(not (c.isprintable() or c == "\n") or c in "<>@" for c in body):
+              raise SystemExit("invalid release notes")
+          def digest(file):
+              return hashlib.sha256((directory / file).read_bytes()).hexdigest()
+
+          expected = "".join(f"{digest(f)}  {f}\n" for f in (source, wheel))
+          if (directory / sums).read_text() != expected:
+              raise SystemExit("release checksum mismatch")
+
+          def api(route, method="GET", data=None, paginate=False):
+              args = ["gh", "api", "--hostname", "github.com", "--method", method, route]
+              if paginate:
+                  args += ["--paginate", "--slurp"]
+              if data is not None:
+                  args += ["--input", "-"]
+              return json.loads(subprocess.run(args, input=json.dumps(data) if data is not None else None,
+                                   text=True, stdout=subprocess.PIPE, check=True).stdout)
+
+          def main_still_current():
+              ref = api(f"{base}/git/ref/heads/main")
+              if ref["object"]["sha"] != sha:
+                  raise SystemExit("main moved; release request is stale")
+
+          def tag_matches():
+              return [r for r in api(f"{base}/git/matching-refs/tags/{tag}") if r["ref"] == f"refs/tags/{tag}"]
+
+          main_still_current()
+          releases = [r for page in api(f"{base}/releases?per_page=100", paginate=True) for r in page]
+          if any(r["tag_name"] == tag for r in releases) or tag_matches():
+              raise SystemExit("tag or release already exists; no changes made")
+          if any(re.fullmatch("v" + version_re, r["tag_name"])
+                 and tuple(map(int, r["tag_name"][1:].split("."))) >= tuple(map(int, version.split(".")))
+                 for r in releases):
+              raise SystemExit("release version is not newer than existing releases")
+
+          # Create an unpublished draft first. An interrupted upload never becomes public.
+          draft = api(f"{base}/releases", "POST", {"tag_name": tag, "target_commitish": sha,
+                        "name": tag, "body": body, "draft": True, "prerelease": False})
+          identity = draft["id"]
+          if type(identity) is not int or not draft["draft"] or draft["target_commitish"] != sha:
+              raise SystemExit("unexpected draft metadata")
+          subprocess.run(["gh", "release", "upload", tag, "--repo", repo,
+                          *(str(directory / file) for file in sorted(files))], check=True)
+          fresh = api(f"{base}/releases/{identity}")
+          uploaded = {item["name"]: item for item in fresh["assets"]}
+          if (not fresh["draft"] or fresh["tag_name"] != tag or fresh["target_commitish"] != sha
+              or set(uploaded) != files
+              or any(uploaded[f]["state"] != "uploaded" or uploaded[f]["digest"] != "sha256:" + digest(f)
+                     or uploaded[f]["size"] != (directory / f).stat().st_size for f in files)):
+              raise SystemExit("draft assets failed validation")
+          main_still_current()
+          if tag_matches():
+              raise SystemExit("tag appeared during staging; draft left unpublished")
+          published = api(f"{base}/releases/{identity}", "PATCH", {"draft": False})
+          refs = tag_matches()
+          if (published["draft"] or len(refs) != 1 or refs[0]["object"].get("type") != "commit"
+              or refs[0]["object"]["sha"] != sha):
+              raise SystemExit("publication requires manual verification")
+          print(published["html_url"])
+          PY
