@@ -1,0 +1,6 @@
+{
+  "repository": "swapnesia/alertclock",
+  "previous_version": "0.1.0",
+  "version": "0.1.1",
+  "notes": "Failed CI assertions now list the missing and unexpected eligible receivers on stderr. The route trace on stdout and exit codes are unchanged."
+}

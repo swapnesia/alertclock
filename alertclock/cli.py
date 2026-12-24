@@ -111,7 +111,10 @@ def main(argv=None):
         show(report)
     if args.expect_none or args.expect_eligible:
         actual = {r["receiver"] for r in report["selected"] if r["status"] == "eligible"}
-        if actual != set(args.expect_eligible or []):
+        expected = set(args.expect_eligible or [])
+        if actual != expected:
             print("alertclock: eligible receiver set differs from expectation", file=sys.stderr)
+            print("  missing: " + json.dumps(sorted(expected - actual)), file=sys.stderr)
+            print("  unexpected: " + json.dumps(sorted(actual - expected)), file=sys.stderr)
             return 1
     return 0

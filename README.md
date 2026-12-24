@@ -40,6 +40,16 @@ alertclock examples/team.yml --label team=payments --at 2026-03-30T15:00:00Z --e
 
 With PyYAML 6 and IANA time zone data already installed, substitute `python -m alertclock` for `alertclock` directly from checkout. Use `--format json` for the visited route paths, timestamp in every evaluated window, active/mute decisions, and per-route status. Add `--expect-none` to assert zero eligible routes; repeat `--expect-eligible` to check the exact set of eligible receiver names. Exit codes: **0** explained/passed, **1** expectation mismatch, **2** unsupported/invalid input or usage.
 
+A failed expectation lists the missing and unexpected eligible receivers on stderr. For example, expecting `on-call` during the weekday handoff above gives:
+
+```text
+alertclock: eligible receiver set differs from expectation
+  missing: ["on-call"]
+  unexpected: ["weekday-desk"]
+```
+
+The route trace stays on stdout, including when you use `--format json`.
+
 ## What it explains (and what it doesn't)
 
 The [upstream time-travel request](https://github.com/prometheus/alertmanager/issues/3889) inspired this independent tool. The reference baseline is a **documented subset of v0.28.1**, not a claim of full compatibility with all versions. No Prometheus affiliation. The [compatibility contract](docs/compatibility.md) spells out exactly what we evaluate, deliberately ignore, or refuse. Run your matching version of `amtool check-config` separately to validate the complete config.

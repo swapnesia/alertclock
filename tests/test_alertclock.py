@@ -174,6 +174,27 @@ class CLI(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["schema_version"], 1)
 
+    def test_expectation_diff_does_not_change_json_report(self):
+        argv = [str(FILE), "--at", AT, "--label", "team=payments", "--format", "json"]
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.assertEqual(main(argv), 0)
+        baseline = out.getvalue()
+        self.assertEqual(err.getvalue(), "")
+        for flags, missing, unexpected in [
+            (["--expect-none"], [], ["weekday-desk"]),
+            (["--expect-eligible", "z", "--expect-eligible", "a", "--expect-eligible", "z"],
+             ["a", "z"], ["weekday-desk"]),
+            (["--expect-eligible", "weekday-desk", "--expect-eligible", "extra"],
+             ["extra"], []),
+        ]:
+            out, err = io.StringIO(), io.StringIO()
+            with self.subTest(flags=flags), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                self.assertEqual(main(argv + flags), 1)
+                self.assertEqual(out.getvalue(), baseline)
+                self.assertIn("missing: " + json.dumps(missing), err.getvalue())
+                self.assertIn("unexpected: " + json.dumps(unexpected), err.getvalue())
+
     def test_exit_codes(self):
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             for flags, expected in [

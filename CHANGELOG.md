@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Failed receiver assertions now name the missing and unexpected eligible receivers on stderr. Routing, JSON output and exit codes are unchanged.
+
 ## 0.1.0
 
 - Explain a matched child route's short-circuit: the JSON trace adds the number of later siblings not visited. Human output names the reason. Selection is unchanged.
