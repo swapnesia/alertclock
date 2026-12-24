@@ -50,6 +50,23 @@ alertclock: eligible receiver set differs from expectation
 
 The route trace stays on stdout, including when you use `--format json`.
 
+## Compare a proposed config
+
+Compare two local configs at the same instant for the same alert labels. The proposed example keeps the daytime desk but renames the after-hours receiver:
+
+```sh
+alertclock examples/team.yml --compare-to examples/team-proposed.yml \
+  --label team=payments --at 2026-03-30T15:00:00Z
+```
+
+At the 17:00 Berlin handoff this reports `Gained: ["payments-on-call"]` and `Lost: ["on-call"]`. Run it one second earlier to see both configs still reach `weekday-desk`.
+
+Use `--fail-on-change` in CI to return **1** on any gained or lost receiver. Without it, a successfully generated comparison returns **0** even when the set differs. If either config is invalid or unsupported, it returns **2**, with no comparison on stdout. The failure diagnostic goes to stderr; the comparison, if available, stays on stdout.
+
+With `--format json`, comparison output has `mode: "compare"` and schema version 1; `before_eligible`, `after_eligible`, `gained`, and `lost` are sorted name arrays without duplicates. It also reports `changed` and which sections or fields were ignored in each config. Use the original single-config command for per-route traces and `--expect-eligible` / `--expect-none`; the assertion flags cannot be combined with comparison.
+
+An unchanged set does **not** mean the configs are equivalent. Only receiver names eligible at the supplied instant are compared, not route paths, other labels or times, inhibition, silences, receiver integrations, or notification delivery.
+
 ## What it explains (and what it doesn't)
 
 The [upstream time-travel request](https://github.com/prometheus/alertmanager/issues/3889) inspired this independent tool. The reference baseline is a **documented subset of v0.28.1**, not a claim of full compatibility with all versions. No Prometheus affiliation. The [compatibility contract](docs/compatibility.md) spells out exactly what we evaluate, deliberately ignore, or refuse. Run your matching version of `amtool check-config` separately to validate the complete config.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0
+
+- Add offline comparison of eligible receiver names across two configs at one instant for the same labels, with sorted gained and lost names in text and JSON.
+- Add an opt-in CI gate, `--fail-on-change`. If either config is unsupported or invalid, do not report a partial comparison. Single-config output and assertions are unchanged.
+
 ## 0.1.1
 
 - Failed receiver assertions now name the missing and unexpected eligible receivers on stderr. Routing, JSON output and exit codes are unchanged.

@@ -9,6 +9,8 @@ Reference: Prometheus Alertmanager **v0.28.1**. AlertClock independently impleme
 3. If no child matches, select the current route. The receiver name inherits down the tree. **Mute and active interval references do not inherit** in the target engine; only the selected route's own gates apply.
 4. If any named mute interval matches, report **muted**. Otherwise if active intervals are specified and none match, report **inactive**. Otherwise report **eligible**. JSON preserves both reasons when both restrictions apply and retains separate routes sharing a receiver. The CI assertion compares the exact set of eligible receiver names, not the set of selected paths.
 
+With `--compare-to`, the same model runs on both configs at a single instant with the same labels. It compares only their eligible receiver-name sets. Two different paths to the same eligible receiver still count as the same name; changes to paths, integrations and ignored config sections are not compared. Run the normal trace for each file to see why its receivers were selected.
+
 ## Inputs
 
 | Evaluated | Accepted, never evaluated | Rejected rather than approximated |
