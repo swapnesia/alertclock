@@ -1,6 +1,6 @@
 {
   "repository": "swapnesia/alertclock",
-  "previous_version": "0.1.1",
-  "version": "0.2.0",
-  "notes": "Compare current and proposed Alertmanager configs offline for the same alert labels and timestamp. See which eligible receiver names are gained or lost, and optionally fail CI with --fail-on-change. This compares receiver names only, not all routing or notification delivery. Existing single-config traces and assertions are unchanged."
+  "previous_version": "0.2.0",
+  "version": "0.2.1",
+  "notes": "Text traces no longer crash when the terminal cannot print a localized receiver or time interval name. Unprintable characters are escaped, so the full trace and CI exit verdict remain available. UTF-8 output and JSON stay unchanged."
 }

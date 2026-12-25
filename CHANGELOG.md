@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Text traces no longer abort when a receiver or time interval contains characters the terminal cannot print. Unsupported characters are escaped so the trace and CI exit codes stay available. UTF-8 output and JSON are unchanged.
+
 ## 0.2.0
 
 - Add offline comparison of eligible receiver names across two configs at one instant for the same labels, with sorted gained and lost names in text and JSON.

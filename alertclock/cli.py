@@ -57,27 +57,34 @@ def explain(config, labels, at):
 
 
 def show(report):
-    print(f"AlertClock | {report['at_utc']} | route eligibility only")
+    def write(line):
+        try:
+            print(line)
+        except UnicodeEncodeError:
+            encoding = sys.stdout.encoding
+            print(line.encode(encoding, "backslashreplace").decode(encoding))
+
+    write(f"AlertClock | {report['at_utc']} | route eligibility only")
     for step in report["trace"]:
         failed = ", ".join(step["failed_labels"])
         reason = f"skip (label: {failed})" if failed else "labels matched"
         count = step.get("skipped_siblings", 0)
         if count:
             reason += f"; continue: false, skipped {count} later sibling" + ("s" if count != 1 else "")
-        print(f"  {step['route']}: {reason}")
+        write(f"  {step['route']}: {reason}")
     for row in report["selected"]:
-        print(f"{row['status'].upper():8} {row['receiver']}  @ {row['route']}")
+        write(f"{row['status'].upper():8} {row['receiver']}  @ {row['route']}")
         for name, windows in row["windows"].items():
             for w in windows:
                 mark = "matches" if w["matched"] else "does not match"
-                print(f"    {name}: {mark} at {w['local']} [{w['location']}]; weekday={w['weekday_ok']}, time={w['time_ok']}")
+                write(f"    {name}: {mark} at {w['local']} [{w['location']}]; weekday={w['weekday_ok']}, time={w['time_ok']}")
         if row["outside_active"]:
-            print("    outside all required active windows: " + ", ".join(row["active_required"]))
+            write("    outside all required active windows: " + ", ".join(row["active_required"]))
         if row["mute_matched"]:
-            print("    matched mute windows: " + ", ".join(row["mute_matched"]))
+            write("    matched mute windows: " + ", ".join(row["mute_matched"]))
     if report["ignored_sections_or_fields"]:
-        print("Not evaluated: " + ", ".join(report["ignored_sections_or_fields"]))
-    print("Does not predict delivery, check silences, or contact receivers.")
+        write("Not evaluated: " + ", ".join(report["ignored_sections_or_fields"]))
+    write("Does not predict delivery, check silences, or contact receivers.")
 
 
 def eligible_names(report):

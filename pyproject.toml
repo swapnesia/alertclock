@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "alertclock"
-version = "0.2.0"
+version = "0.2.1"
 license = {file = "LICENSE"}
 description = "Explain Alertmanager routing and time windows at a specified instant, offline"
 readme = "README.md"
